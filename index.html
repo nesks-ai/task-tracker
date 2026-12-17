@@ -591,6 +591,32 @@ function Row({ task: t, dk, expanded, onToggle, onUpdate, onDelete, cats, pocsLi
   `;
 }
 
+// Long-text field: drag the bottom edge to any height, or "Show all" to fit the text
+// (the only route on iOS, which has no drag handle). Height is set on the element, not
+// through props, so a dragged height survives re-renders while typing.
+function LongText({ label, fl, ip, rows, value, onInput, placeholder }) {
+  const ref = useRef(null);
+  const [full, setFull] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const fit = el => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + 'px'; };
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    if (full) fit(el);
+    const check = () => setClipped(el.scrollHeight > el.clientHeight + 2);
+    check();
+    const ro = new ResizeObserver(check); ro.observe(el);
+    return () => ro.disconnect();
+  }, [full, value]);
+  const toggle = () => { if (full) ref.current.style.height = ''; setFull(!full); };
+  return html`
+    <div class="flex items-center justify-between">
+      <div class=${fl}>${label}</div>
+      ${(full || clipped) && html`<button type="button" aria-expanded=${full} aria-label=${(full?'Show less of ':'Show all of ')+label} onClick=${toggle} class="text-xs mb-1 px-1.5 py-0.5 rounded text-indigo-600 dark:text-indigo-300 hover:underline">${full?'Show less':'Show all'}</button>`}
+    </div>
+    <textarea ref=${ref} aria-label=${label} class="${ip} resize-y" style="min-height:3.5rem" rows=${rows} value=${value} onInput=${e=>onInput(e.target.value)} placeholder=${placeholder}></textarea>
+  `;
+}
+
 function Editor({ task: t, dk, cats, pocsList, contacts, tagsList, onUpdate, onDelete }) {
   const [confirmDel, setConfirmDel] = useState(false);
   const fl = `text-[11px] uppercase tracking-wider ${dk?'text-slate-400':'text-stone-500'} font-medium mb-1`;
@@ -599,7 +625,7 @@ function Editor({ task: t, dk, cats, pocsList, contacts, tagsList, onUpdate, onD
     <div class="px-3 sm:px-4 py-4 ${dk?'bg-slate-800/30 border-t border-slate-700/50':'bg-stone-50/70 border-t border-stone-100'}">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="sm:col-span-2"><div class=${fl}>Item</div><input class=${ip} value=${t.item} onInput=${e=>onUpdate({item:e.target.value})} /></div>
-        <div class="sm:col-span-2"><div class=${fl}>Detail</div><textarea class="${ip} resize-none" rows=2 value=${t.detail} onInput=${e=>onUpdate({detail:e.target.value})}></textarea></div>
+        <div class="sm:col-span-2"><${LongText} label="Detail" fl=${fl} ip=${ip} rows=2 value=${t.detail} onInput=${v=>onUpdate({detail:v})} /></div>
         <div><div class=${fl}>Section</div><select class=${ip} value=${t.section} onChange=${e=>onUpdate({section:e.target.value})}>${SECTIONS.map(s=>html`<option key=${s} value=${s}>${s}</option>`)}</select></div>
         <div><div class=${fl}>Category</div><input list="dl-cat" class=${ip} value=${t.category} onInput=${e=>onUpdate({category:e.target.value})} placeholder="Type or pick..." /><datalist id="dl-cat">${cats.map(c=>html`<option key=${c} value=${c} />`)}</datalist></div>
         <div><div class=${fl}>POC</div><input list="dl-poc" class=${ip} value=${t.poc} onInput=${e=>onUpdate({poc:e.target.value})} placeholder="Internal owner" /><datalist id="dl-poc">${pocsList.map(p=>html`<option key=${p} value=${p} />`)}</datalist></div>
@@ -614,7 +640,7 @@ function Editor({ task: t, dk, cats, pocsList, contacts, tagsList, onUpdate, onD
           <input class=${ip} value=${(t.tags||[]).join(', ')} onBlur=${e=>onUpdate({tags:parseTags(e.target.value)})} placeholder="e.g. Canton Fair Apr-26, Tencent" />
           ${tagsList.length>0 && html`<div class="flex flex-wrap gap-1 mt-1.5">${tagsList.filter(tag=>!(t.tags||[]).includes(tag)).slice(0,12).map(tag=>html`<button key=${tag} onClick=${()=>onUpdate({tags:[...(t.tags||[]),tag]})} class="text-[10px] px-1.5 py-0.5 rounded ${dk?'bg-slate-700 hover:bg-slate-600 text-slate-300':'bg-stone-200 hover:bg-stone-300 text-stone-600'}">+ ${tag}</button>`)}</div>`}
         </div>
-        <div class="sm:col-span-2"><div class=${fl}>Notes</div><textarea class="${ip} resize-none" rows=3 value=${t.notes} onInput=${e=>onUpdate({notes:e.target.value})} placeholder="Updates, context, links..."></textarea></div>
+        <div class="sm:col-span-2"><${LongText} label="Notes" fl=${fl} ip=${ip} rows=3 value=${t.notes} onInput=${v=>onUpdate({notes:v})} placeholder="Updates, context, links..." /></div>
       </div>
       <div class="flex items-center justify-between mt-4 pt-3 border-t border-dashed text-xs opacity-60 ${dk?'border-slate-700':'border-stone-300'}">
         <div>Updated ${new Date(t.updatedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</div>
